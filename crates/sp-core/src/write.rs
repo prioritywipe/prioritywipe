@@ -1430,10 +1430,12 @@ mod tests {
         assert_eq!(outcome.phases[0].bytes_written, 0);
         assert!(disk.contents().iter().all(|&b| b == FILL));
 
+        // 50 ms is time for some, not all, of the 1,024 writes of 64 KiB, each of which takes 1 ms or more.
+        let mut disk = Slow(disk);
         let outcome = go(
             &mut disk,
             &plan,
-            &options(64 * 1024, Some(Duration::from_millis(3))),
+            &options(64 * 1024, Some(Duration::from_millis(50))),
         );
         assert!(matches!(outcome.stop, Stop::Budget), "{:?}", outcome.stop);
         assert!(
@@ -1446,9 +1448,40 @@ mod tests {
         assert!(!outcome.phases[0].completed);
         assert_eq!(outcome.phases[0].bytes_written, outcome.bytes_written);
         let written = outcome.bytes_written as usize;
-        assert!(disk.contents()[..written].iter().all(|&b| b == 0));
-        assert!(disk.contents()[written..].iter().all(|&b| b == FILL));
+        assert!(disk.0.contents()[..written].iter().all(|&b| b == 0));
+        assert!(disk.0.contents()[written..].iter().all(|&b| b == FILL));
         assert!(outcome.summary(size).contains("; the budget ran out."));
+    }
+
+    /// A RAM disk whose every write takes at least a millisecond, as a drive's would, so that a test with a
+    /// budget does not depend on how fast the machine copies memory (a fast one wrote 64 MiB in 3 ms).
+    struct Slow(MemDisk);
+
+    impl BlockDevice for Slow {
+        fn size_bytes(&self) -> u64 {
+            self.0.size_bytes()
+        }
+
+        fn sector_bytes(&self) -> u32 {
+            self.0.sector_bytes()
+        }
+
+        fn identity(&self) -> crate::block::Identity {
+            self.0.identity()
+        }
+
+        fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), BlockError> {
+            self.0.read_at(offset, buf)
+        }
+
+        fn write_at(&mut self, offset: u64, buf: &[u8]) -> Result<(), BlockError> {
+            std::thread::sleep(Duration::from_millis(1));
+            self.0.write_at(offset, buf)
+        }
+
+        fn flush(&mut self) -> Result<(), BlockError> {
+            self.0.flush()
+        }
     }
 
     /// A layout of `size` bytes with `heads` as the first extents of its files and no located
@@ -1757,13 +1790,14 @@ mod tests {
             plan_of(size, 512, &[(Phase::Metadata, &[(0, 4096)])]),
             &[(Phase::MoreStripes, &[(MIB, 63 * MIB)])],
         );
-        let mut disk = filled(size, 512);
+        let mut disk = Slow(filled(size, 512));
         let outcome = go(
             &mut disk,
             &plan,
-            &options(64 * 1024, Some(Duration::from_millis(3))),
+            &options(64 * 1024, Some(Duration::from_millis(50))),
         );
-        // 3 ms is time for the 4 KiB plan and some, not all, of the 63 MiB past it (in 64 KiB writes).
+        // 50 ms is time for the 4 KiB plan and some, not all, of the 63 MiB past it (in 64 KiB writes of
+        // 1 ms or more each).
         assert!(outcome.completed(), "{:?}", outcome.stop);
         assert_eq!(outcome.items_written, 1);
         assert!(
@@ -1777,7 +1811,7 @@ mod tests {
         assert!(outcome.phases[0].completed && !outcome.phases[1].completed);
         assert_eq!(outcome.phases[1].bytes_written, outcome.more_bytes);
         let written = (MIB + outcome.more_bytes) as usize;
-        let c = disk.contents();
+        let c = disk.0.contents();
         assert!(c[..4096].iter().all(|&b| b == 0));
         assert!(c[MIB as usize..written].iter().all(|&b| b == 0));
         assert!(c[written..].iter().all(|&b| b == FILL));

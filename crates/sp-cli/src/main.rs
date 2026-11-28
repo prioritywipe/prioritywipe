@@ -3021,8 +3021,8 @@ mod tests {
     fn free_space_never_reaches_the_system_disk() {
         // Disk 0 holds Windows on this machine and on the CI runners and is refused; where it is not
         // listed, cannot be read without administrator rights or holds no supported volume (Docker's
-        // read-only ISO in a Linux container), the command stops before anything is opened for writing,
-        // and an empty answer cancels in any case.
+        // read-only ISO in a Linux container), or on a system without disk access yet (macOS), the command
+        // stops before anything is opened for writing, and an empty answer cancels in any case.
         let cli = Cli::try_parse_from(["prioritywipe", "free-space", "0"]).expect("parses");
         match free_space(
             &cli,
@@ -3038,7 +3038,8 @@ mod tests {
                     text.contains("running operating system")
                         || text.contains("not found")
                         || text.contains("administrator")
-                        || text.contains("no FAT, exFAT or NTFS volume"),
+                        || text.contains("no FAT, exFAT or NTFS volume")
+                        || text.contains("not implemented on this platform"),
                     "{text}"
                 );
             }
