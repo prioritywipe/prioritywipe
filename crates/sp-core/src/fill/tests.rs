@@ -3,6 +3,7 @@
 //! (`scripts/verify-online.sh`).
 
 use super::*;
+#[cfg(any(windows, target_os = "linux"))]
 use std::cell::Cell;
 
 const MIB: u64 = 1 << 20;
@@ -49,6 +50,8 @@ fn on_disk(root: &Path) -> u64 {
         .sum()
 }
 
+// The free space of a folder is queried on Windows and Linux only (`free_bytes`).
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn a_limited_fill_writes_files_of_zeros_and_deletes_them() {
     let root = Root::new("limit");
@@ -111,6 +114,8 @@ fn the_fill_stops_at_the_reserve_and_when_something_else_takes_the_space() {
     assert!(leftovers(&root.0).is_empty());
 }
 
+// The free space of a folder is queried on Windows and Linux only (`free_bytes`).
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_deadline_and_the_callback_stop_the_fill_and_the_folder_still_goes() {
     let root = Root::new("stop");
@@ -177,6 +182,8 @@ fn leftovers_are_found_by_their_marker_only() {
     assert!(!ours.exists() && unmarked.exists() && other.exists());
 }
 
+// The free space of a folder is queried on Windows and Linux only (`free_bytes`).
+#[cfg(any(windows, target_os = "linux"))]
 #[test]
 fn the_free_space_and_the_cluster_size_of_a_folder_can_be_queried() {
     let root = Root::new("query");

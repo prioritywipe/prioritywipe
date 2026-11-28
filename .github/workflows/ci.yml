@@ -32,4 +32,10 @@ jobs:
       - name: Build
         run: cargo build --workspace --locked
       - name: Test
-        run: cargo test --workspace --locked
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --workspace --locked 2>&1 | tee test-output.txt || {
+            grep -E "^test .* FAILED$|panicked at|^error" test-output.txt | head -50 | sed 's/^/::error::/'
+            exit 1
+          }

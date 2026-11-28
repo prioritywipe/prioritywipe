@@ -3777,6 +3777,8 @@ mod tests {
         image
     }
 
+    // The free space of a folder is queried on Windows and Linux only (`free_bytes`).
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn an_online_run_fills_and_deletes_its_files_and_fills_the_report() {
         let root = std::env::temp_dir().join(format!("prioritywipe-gui-online-{}", std::process::id()));

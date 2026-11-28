@@ -2963,6 +2963,8 @@ mod tests {
         assert!(parse_size("lots").is_err() && parse_size("").is_err());
     }
 
+    // The free space of a folder is queried on Windows and Linux only (`free_bytes`).
+    #[cfg(any(windows, target_os = "linux"))]
     #[test]
     fn online_free_space_previews_without_writing_and_refuses_images() {
         let dir = std::env::temp_dir().join(format!("prioritywipe-online-cli-{}", std::process::id()));
