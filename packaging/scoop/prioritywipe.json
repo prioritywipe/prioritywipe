@@ -1,0 +1,35 @@
+{
+    "version": "@VERSION@",
+    "description": "Time-budgeted media sanitization for your own drives (NIST SP 800-88 Clear and Purge paths, honest coverage reports).",
+    "homepage": "@REPO@",
+    "license": "GPL-3.0-or-later",
+    "notes": "Physical disks need an elevated prompt. PriorityWipe refuses the running system disk and asks for the disk's serial number before writing.",
+    "architecture": {
+        "64bit": {
+            "url": "@REPO@/releases/download/v@VERSION@/prioritywipe-@VERSION@-x86_64-pc-windows-msvc.zip",
+            "hash": "@SHA256_WINDOWS@",
+            "extract_dir": "prioritywipe-@VERSION@-x86_64-pc-windows-msvc"
+        }
+    },
+    "bin": "prioritywipe.exe",
+    "shortcuts": [
+        [
+            "prioritywipe-gui.exe",
+            "PriorityWipe"
+        ]
+    ],
+    "checkver": {
+        "github": "@REPO@"
+    },
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "@REPO@/releases/download/v$version/prioritywipe-$version-x86_64-pc-windows-msvc.zip",
+                "extract_dir": "prioritywipe-$version-x86_64-pc-windows-msvc"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/SHA256SUMS.txt"
+        }
+    }
+}

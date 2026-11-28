@@ -1,0 +1,14 @@
+# Rust
+/target/
+**/target/
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+.DS_Store
+# local scratch
+/tmp/
+# disk images and virtual disks used for testing
+*.img
+*.vhdx

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Chocolatey portable package; scripts/package-manifests.sh fills in the @...@ fields from a release. -->
+<package xmlns="http://schemas.microsoft.com/packaging/2015/06/nuspec.xsd">
+  <metadata>
+    <id>prioritywipe.portable</id>
+    <version>@VERSION@</version>
+    <title>PriorityWipe (portable)</title>
+    <authors>Aleksandr Reznik</authors>
+    <owners>it4it.solutions</owners>
+    <projectUrl>@REPO@</projectUrl>
+    <licenseUrl>@REPO@/blob/v@VERSION@/LICENSE</licenseUrl>
+    <requireLicenseAcceptance>false</requireLicenseAcceptance>
+    <projectSourceUrl>@REPO@</projectSourceUrl>
+    <docsUrl>@REPO@#readme</docsUrl>
+    <bugTrackerUrl>@REPO@/issues</bugTrackerUrl>
+    <releaseNotes>@REPO@/releases/tag/v@VERSION@</releaseNotes>
+    <tags>disk sanitize erase nist-800-88 data-sanitization portable admin</tags>
+    <summary>Time-budgeted media sanitization for your own drives.</summary>
+    <description>PriorityWipe sanitizes the owner's own hard disks and SSDs following NIST SP 800-88 practice: a full overwrite (Clear), the drive's firmware sanitize where Windows allows it (Purge), and time-budgeted tiers that overwrite partition tables, filesystem metadata and file heads first, then as much content as the budget allows, with an honest coverage report. It refuses the running system disk and asks for the disk's serial number before writing. This package installs the portable command line (prioritywipe) and window (prioritywipe-gui); physical disks need an elevated prompt.</description>
+  </metadata>
+  <files>
+    <file src="tools\**" target="tools" />
+  </files>
+</package>

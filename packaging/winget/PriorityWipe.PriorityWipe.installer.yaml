@@ -1,0 +1,18 @@
+# winget installer manifest: the portable zip of a GitHub release; scripts/package-manifests.sh fills in
+# the @...@ fields.
+PackageIdentifier: PriorityWipe.PriorityWipe
+PackageVersion: "@VERSION@"
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: prioritywipe-@VERSION@-x86_64-pc-windows-msvc\prioritywipe.exe
+    PortableCommandAlias: prioritywipe
+  - RelativeFilePath: prioritywipe-@VERSION@-x86_64-pc-windows-msvc\prioritywipe-gui.exe
+    PortableCommandAlias: prioritywipe-gui
+ReleaseDate: "@DATE@"
+Installers:
+  - Architecture: x64
+    InstallerUrl: @REPO@/releases/download/v@VERSION@/prioritywipe-@VERSION@-x86_64-pc-windows-msvc.zip
+    InstallerSha256: @SHA256_WINDOWS@
+ManifestType: installer
+ManifestVersion: 1.6.0

@@ -1,0 +1,28 @@
+# winget default-locale manifest; scripts/package-manifests.sh fills in the @...@ fields.
+PackageIdentifier: PriorityWipe.PriorityWipe
+PackageVersion: "@VERSION@"
+PackageLocale: en-US
+Publisher: it4it.solutions
+PublisherUrl: https://it4it.solutions
+PackageName: PriorityWipe
+PackageUrl: @REPO@
+License: GPL-3.0-or-later
+LicenseUrl: @REPO@/blob/v@VERSION@/LICENSE
+ShortDescription: Time-budgeted media sanitization for your own drives before you sell, donate or recycle them.
+Description: |-
+  PriorityWipe sanitizes the owner's own hard disks and SSDs following NIST SP 800-88 practice. Besides a full
+  overwrite (NIST SP 800-88 Clear) and the drive's firmware sanitize where Windows allows it (Purge), it offers
+  time-budgeted tiers that overwrite partition tables, filesystem metadata and file heads first, then as much
+  content as the budget allows, with an honest coverage report. It refuses the running system disk and asks for
+  the disk's serial number before writing.
+Moniker: prioritywipe
+Tags:
+  - disk
+  - sanitize
+  - erase
+  - nist-800-88
+  - data-sanitization
+  - portable
+ReleaseNotesUrl: @REPO@/releases/tag/v@VERSION@
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

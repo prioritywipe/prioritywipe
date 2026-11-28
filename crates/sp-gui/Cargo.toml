@@ -1,0 +1,22 @@
+[package]
+name = "sp-gui"
+description = "PriorityWipe desktop interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "prioritywipe-gui"
+path = "src/main.rs"
+
+[dependencies]
+sp-core = { workspace = true }
+eframe = "0.31"
+rfd = "0.17"
+
+[lints]
+workspace = true

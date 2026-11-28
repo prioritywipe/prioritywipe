@@ -1,0 +1,6 @@
+# winget version manifest; scripts/package-manifests.sh fills in the @...@ fields from a release.
+PackageIdentifier: PriorityWipe.PriorityWipe
+PackageVersion: "@VERSION@"
+DefaultLocale: en-US
+ManifestType: version
+ManifestVersion: 1.6.0

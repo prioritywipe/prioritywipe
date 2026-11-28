@@ -1,0 +1,24 @@
+[package]
+name = "sp-cli"
+description = "PriorityWipe command-line interface"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+homepage.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "prioritywipe"
+path = "src/main.rs"
+
+[dependencies]
+sp-core = { workspace = true }
+clap = { workspace = true }
+anyhow = { workspace = true }
+serde_json = { workspace = true }
+ctrlc = "3"
+
+[lints]
+workspace = true
