@@ -221,7 +221,8 @@ impl AlignedBuf {
         Self { storage, offset }
     }
 
-    /// Bytes available from the aligned start.
+    /// Bytes available from the aligned start. Only the disk writers of Windows and Linux ask.
+    #[cfg(any(windows, target_os = "linux"))]
     pub(crate) fn capacity(&self) -> usize {
         self.storage.len() - self.offset
     }
