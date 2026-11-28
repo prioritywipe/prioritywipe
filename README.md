@@ -8,8 +8,10 @@ it overwrites the partition tables, filesystem metadata and file headers first, 
 allows, and ends with an honest coverage report. A second mode overwrites only the free space of a volume and keeps
 its files. "SupperPupper" is the name of the engine.
 
-**Status:** preview, not released yet. Windows and Linux, each with a window and a command line; macOS builds work
-on image files only. Try it on drives that hold nothing you need.
+**Status:** preview (0.9). Windows and Linux, each with a window and a command line; macOS builds work on image files
+only. Try it on drives that hold nothing you need. Builds are on the
+[Releases](https://github.com/prioritywipe/prioritywipe/releases) page; [CHANGELOG.md](CHANGELOG.md) lists what each
+version brings.
 
 ## Safety
 
@@ -414,12 +416,16 @@ VirusTotal links. Nothing is published until the draft is reviewed and published
 submitted by hand. Started by hand (workflow_dispatch), the workflow runs everything except the
 release and keeps the sums, notes and manifests as an artifact.
 
+The notes start with the version's section of `CHANGELOG.md`, and the run stops when there is none. Versions before
+1.0 and versions with a suffix such as `1.0.0-rc.1` are marked as a pre-release. To release, set the version in
+`Cargo.toml`, add its section to `CHANGELOG.md`, commit, then tag and push the tag:
+
 ```bash
-git tag -s v0.1.0 -m "PriorityWipe 0.1.0"
+git tag -a v0.9.0 -m "PriorityWipe 0.9.0"
 ```
 
 ```bash
-git push origin v0.1.0
+git push origin v0.9.0
 ```
 
 Signing switches on with repository secrets; without them the binaries are

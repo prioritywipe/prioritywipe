@@ -2964,7 +2964,7 @@ dependencies = [
 
 [[package]]
 name = "sp-cli"
-version = "0.1.0"
+version = "0.9.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2975,7 +2975,7 @@ dependencies = [
 
 [[package]]
 name = "sp-core"
-version = "0.1.0"
+version = "0.9.0"
 dependencies = [
  "libc",
  "serde",
@@ -2986,7 +2986,7 @@ dependencies = [
 
 [[package]]
 name = "sp-gui"
-version = "0.1.0"
+version = "0.9.0"
 dependencies = [
  "eframe",
  "rfd",

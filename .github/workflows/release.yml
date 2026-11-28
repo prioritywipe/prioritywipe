@@ -217,6 +217,13 @@ jobs:
       - name: Release notes
         run: |
           version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          # The CHANGELOG.md section of this version, without its heading; a release needs one.
+          awk -v v="$version" '/^## /{p = ($0 == "## " v || index($0, "## " v " ") == 1); next} p' CHANGELOG.md \
+            > changes.md
+          if ! grep -q '[^[:space:]]' changes.md; then
+            echo "::error::CHANGELOG.md has no section for $version"
+            exit 1
+          fi
           if [ "$HAS_WINDOWS_CERTIFICATE" = true ] && [ "$SIGNING_TEST" = true ]; then
             windows="**test signature** (self-signed certificate, not trusted by Windows): not for distribution"
           elif [ "$HAS_WINDOWS_CERTIFICATE" = true ]; then
@@ -231,6 +238,9 @@ jobs:
           fi
           {
             echo "PriorityWipe $version: time-budgeted media sanitization for your own drives."
+            echo
+            echo "## What's new"
+            cat changes.md
             echo
             echo "## Downloads"
             echo
@@ -281,7 +291,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --draft --verify-tag \
+          # Versions before 1.0 and versions with a suffix (1.0.0-rc.1) are marked as a pre-release.
+          case "${GITHUB_REF_NAME#v}" in
+            0.* | *-*) prerelease=--prerelease ;;
+            *) prerelease= ;;
+          esac
+          gh release create "$GITHUB_REF_NAME" --draft $prerelease --verify-tag \
             --title "PriorityWipe ${GITHUB_REF_NAME#v}" --notes-file release-notes.md \
             dist/*.zip dist/*.tar.gz dist/SHA256SUMS.txt package-manifests.zip
 
