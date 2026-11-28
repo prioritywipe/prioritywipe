@@ -20,6 +20,31 @@ on image files only. Try it on drives that hold nothing you need.
 - Honest labels: the timed tiers are not a NIST Clear and say so; a Full overwrite is a NIST SP 800-88 Clear; the
   drive's own firmware sanitize is a Purge.
 
+## Disclaimer
+
+PriorityWipe is free software, provided "as is", without warranty of any kind, to the extent permitted by applicable
+law (sections 15 and 16 of the GNU General Public License, `LICENSE`). Nothing here excludes or limits any right or
+liability that applicable law does not allow to be excluded or limited.
+
+- **An overwrite is destructive and final.** PriorityWipe cannot undo what it wrote. Before you confirm, check the
+  disk yourself (its size, how it is connected and the volumes on it), not only the name and serial number the
+  system reports: detecting the system disk and the typed confirmation are safeguards, not guarantees. Keep a backup
+  of everything you want to keep.
+- **Back up before a free-space overwrite too.** It is built to leave your files alone, but a power cut, a failing
+  disk, another program writing at the same time or a bug can still damage a filesystem.
+- **Old data can survive.** An overwrite reaches only what a disk lets software address. It cannot reach the spare
+  and remapped areas that SSDs, USB sticks, memory cards and hard disks keep for themselves, areas hidden by the HPA
+  or DCO, or copies elsewhere, such as backups, snapshots and mirrors. The timed tiers overwrite only part of a disk;
+  the rest stays recoverable. The free-space overwrite leaves what the filesystem keeps for itself (journals, shadow
+  copies, the Recycle Bin, page and hibernation files) and reports what it found. Treat a software overwrite as a
+  best effort. For a drive that held sensitive data, also use the drive's own firmware sanitize, with the drive
+  connected directly (USB adapters often block it), or have the drive physically destroyed.
+- **A firmware sanitize is only as good as the drive's firmware.** PriorityWipe reports the result the drive gives
+  and cannot check the drive's internals.
+- **The report is a record, not a certificate.** It is an unsigned log of what PriorityWipe did and what it could not
+  reach; it is not a certificate of erasure and not an assessment of compliance with any standard or regulation.
+- **Use PriorityWipe only on storage you own or are authorised to erase**, including any data of other people on it.
+
 ## Documents
 
 | File | What it holds |

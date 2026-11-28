@@ -33,10 +33,15 @@ const MIB: u64 = 1 << 20;
 /// Length of each pause of `wipe --rest-every` without `--rest-for`, in minutes.
 const DEFAULT_REST_MINUTES: u64 = 15;
 
+/// What `--version` prints after the program name: the version and the licence and warranty notice.
+static LONG_VERSION: std::sync::LazyLock<String> =
+    std::sync::LazyLock::new(|| format!("{}\n{}", sp_core::VERSION, sp_core::LICENSE_NOTICE));
+
 #[derive(Parser)]
 #[command(
     name = "prioritywipe",
     version,
+    long_version = LONG_VERSION.as_str(),
     about = "PriorityWipe: time-budgeted media sanitization for your own drives"
 )]
 struct Cli {
@@ -550,6 +555,7 @@ fn sanitize(
     // The partition-table area as the drive is confirmed, compared again once the disk is offline.
     let table = target.scan()?.table;
     let token = confirmation_token(&d);
+    eprintln!("{}", sp_core::CONFIRM_NOTE);
     eprintln!(
         "This erases everything on disk {}: {}, serial {}, {}. Type {token} to confirm, or anything else to \
          cancel:",
@@ -725,6 +731,7 @@ fn wipe(
             (token, prompt)
         }
     };
+    eprintln!("{}", sp_core::CONFIRM_NOTE);
     eprintln!("{prompt}");
     if !confirmed(&token, input)? {
         eprintln!("Cancelled: nothing was written.");
@@ -1094,6 +1101,7 @@ fn free_space(
             (token, prompt)
         }
     };
+    eprintln!("{}", sp_core::CONFIRM_NOTE);
     eprintln!("{prompt}");
     if !confirmed(&token, input)? {
         eprintln!("Cancelled: nothing was written.");
@@ -1301,6 +1309,7 @@ fn free_space_online(
         );
     }
     let token = path.display().to_string();
+    eprintln!("{}", sp_core::CONFIRM_NOTE);
     eprintln!("Type {token} to confirm, or anything else to cancel:");
     if !confirmed(&token, input)? {
         eprintln!("Cancelled: nothing was written.");
@@ -2212,6 +2221,30 @@ fn truncate(s: &str, max: usize) -> String {
 mod tests {
     use super::*;
     use sp_core::identity::TablePrint;
+
+    #[test]
+    fn version_states_the_licence_and_no_warranty() {
+        let err = Cli::try_parse_from(["prioritywipe", "--version"])
+            .err()
+            .expect("--version ends parsing");
+        assert_eq!(err.kind(), clap::error::ErrorKind::DisplayVersion);
+        let text = err.to_string();
+        assert!(
+            text.starts_with(&format!("prioritywipe {}\n", sp_core::VERSION)),
+            "{text}"
+        );
+        assert!(text.contains("GNU GPL version 3 or later"), "{text}");
+        assert!(
+            text.contains("There is NO WARRANTY, to the extent permitted by law."),
+            "{text}"
+        );
+        // -V stays one line.
+        let short = Cli::try_parse_from(["prioritywipe", "-V"])
+            .err()
+            .expect("-V")
+            .to_string();
+        assert_eq!(short.trim_end(), format!("prioritywipe {}", sp_core::VERSION));
+    }
 
     #[test]
     fn image_option_makes_the_disk_number_optional() {

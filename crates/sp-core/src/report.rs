@@ -537,6 +537,9 @@ pub struct Report {
     pub warnings: Vec<String>,
     /// Caveats and remarks.
     pub notes: Vec<String>,
+    /// What the report is and is not, [`crate::REPORT_NOTICE`]; empty in reports written before it existed.
+    #[serde(default)]
+    pub notice: String,
 }
 
 /// What an online free-space overwrite did: fill files of zeros written through the filesystem of a mounted
@@ -758,6 +761,7 @@ impl Report {
             online: None,
             warnings: Vec::new(),
             notes: Vec::new(),
+            notice: crate::REPORT_NOTICE.to_owned(),
         }
     }
 
@@ -1052,7 +1056,11 @@ impl fmt::Display for Report {
             )?;
         }
         list(f, "Warnings", &self.warnings)?;
-        list(f, "Notes", &self.notes)
+        list(f, "Notes", &self.notes)?;
+        if !self.notice.is_empty() {
+            writeln!(f, "{}", self.notice)?;
+        }
+        Ok(())
     }
 }
 
@@ -1388,6 +1396,14 @@ mod tests {
             assert!(text.contains(expected), "missing {expected:?} in:\n{text}");
         }
         assert!(text.ends_with('\n'));
+        // The report says last what it is not; a report written before the notice existed has none.
+        assert!(text.ends_with(&format!("{}\n", crate::REPORT_NOTICE)), "{text}");
+        assert!(text.contains("not a certificate of erasure"));
+        let mut json: serde_json::Value = serde_json::from_str(&r.to_json().expect("json")).expect("value");
+        assert_eq!(json["notice"], crate::REPORT_NOTICE);
+        json.as_object_mut().expect("object").remove("notice");
+        let older = Report::from_json(&json.to_string()).expect("older report");
+        assert!(older.notice.is_empty() && !older.to_text().contains("certificate"));
 
         let mut bench_only = Report::new(RunKind::Bench, disk());
         bench_only.set_bench(&bench(100 * MB));

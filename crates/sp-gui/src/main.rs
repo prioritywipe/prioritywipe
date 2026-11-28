@@ -1550,6 +1550,7 @@ impl App {
                     ui.label("The image file's content is overwritten as planned.");
                 }
                 ui.add_space(4.0);
+                ui.label(sp_core::CONFIRM_NOTE);
                 ui.label(format!("Type {token} to confirm:"));
                 ui.add(egui::TextEdit::singleline(typed).hint_text(token.as_str()));
                 let ready = typed.trim() == token;
@@ -1601,6 +1602,7 @@ impl App {
                     tier_budget_text(tier)
                 ));
                 ui.add_space(4.0);
+                ui.label(sp_core::CONFIRM_NOTE);
                 ui.label(format!("Type {token} to confirm:"));
                 ui.add(egui::TextEdit::singleline(typed).hint_text(token.as_str()));
                 let ready = typed.trim() == token;
@@ -1745,6 +1747,19 @@ impl App {
                         ui.label(
                             "Benchmark and scan read only. The work list of a tier shows what a run would \
                              overwrite; the run itself starts after a typed confirmation.",
+                        );
+                        ui.add_space(8.0);
+                        ui.collapsing(
+                            format!("About {} {}", sp_core::PRODUCT_NAME, sp_core::VERSION),
+                            |ui| {
+                                ui.label(sp_core::LICENSE_NOTICE);
+                                ui.add_space(4.0);
+                                ui.label(
+                                    "Before a run, read the Disclaimer in the README \
+                                 (github.com/prioritywipe/prioritywipe): an overwrite cannot be undone, old \
+                                 data can survive it, and the report is a record, not a certificate.",
+                                );
+                            },
                         );
                         return;
                     };

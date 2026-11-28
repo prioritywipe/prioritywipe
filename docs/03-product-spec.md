@@ -606,6 +606,7 @@ Schema version 1. Every report has every top-level field; a part the run did not
 | `free_space` | object, absent otherwise | what a free-space overwrite found and did, with its check (section 5.7); only in `free-space` reports |
 | `warnings` | array of strings | what the scan found unexpected and worked around |
 | `notes` | array of strings | the plan's notes are inside `plan`; these are the run's own, such as the executor's summary sentence |
+| `notice` | string | what the report is not: "This report is an unsigned record of what PriorityWipe did. It is not a certificate of erasure or of compliance with any standard." (empty in reports written before 2026-11-28) |
 
 Byte counts are integers in bytes and times are seconds as numbers, so the JSON can be checked without parsing the
 text form.
@@ -640,7 +641,8 @@ the planned bytes of each phase against the bytes written.
 The text form shows the same record line by line, in this order: product, schema and engine; the run kind and label,
 with "Nothing was written to the disk." for a read-only run; start and end times with the duration; the disk; the
 benchmark; the layout with one line per volume; the tier and its budget; the plan with one line per phase and its
-notes; the phase records, or "none recorded"; the read-back check, when one was made; warnings; notes. Sizes are in decimal units with one decimal
+notes; the phase records, or "none recorded"; the read-back check, when one was made; warnings; notes; the notice as the
+last line. Sizes are in decimal units with one decimal
 (`1.5 TB`, `150.0 MB/s`) and durations as `45 s`, `5 min 0 s` or `1 h 51 min`. The text form is for reading and
 printing; the JSON is the record to keep and to check.
 
@@ -648,7 +650,7 @@ printing; the JSON is the record to keep and to check.
 
 A field may be added within a schema version, with a default so that older reports still read; the scan summary's
 file counts, the plan's `file_classes` and `custom_extensions`, `ClassPlan::whole_extent_files` and the report's
-`verification` were added that way. A field that changes meaning
+`verification` and `notice` were added that way. A field that changes meaning
 or disappears raises the version. `Report::from_json` reads the `schema` field first and refuses any version other
 than its own, with an error that names both, instead of misreading a report written by another engine version.
 

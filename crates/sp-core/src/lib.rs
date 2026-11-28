@@ -32,3 +32,17 @@ pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Product name used in reports and user-facing text.
 pub const PRODUCT_NAME: &str = "PriorityWipe";
+
+/// Copyright, licence and warranty notice, as `--version` prints it after the version (the GNU format) and
+/// the About section of the window shows it.
+pub const LICENSE_NOTICE: &str = "Copyright (C) 2026 Aleksandr Reznik
+License GPL-3.0-or-later: GNU GPL version 3 or later <https://www.gnu.org/licenses/gpl.html>.
+This is free software: you are free to change and redistribute it.
+There is NO WARRANTY, to the extent permitted by law.";
+
+/// Shown with every confirmation before a write (the README's Disclaimer says more).
+pub const CONFIRM_NOTE: &str = "Check the disk and your backups: PriorityWipe cannot undo this.";
+
+/// The last line of every report: what it is and what it is not.
+pub const REPORT_NOTICE: &str = "This report is an unsigned record of what PriorityWipe did. It is not a \
+                                 certificate of erasure or of compliance with any standard.";
