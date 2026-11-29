@@ -63,10 +63,12 @@ const HEAD_SUBSET_ROUNDS: u32 = 10;
 /// plan (on a 250 GB SSD, 0.25 GB of 6.4 GB of stripes; docs/06, seventh run).
 pub(crate) const PLAN_MARGIN: f64 = 0.05;
 
-const FULL_LABEL: &str = "Full overwrite: one complete pass over the disk (NIST SP 800-88 Clear)";
+/// Start of the Full tier's label; [`full_label`] adds what the pass cannot reach.
+const FULL_LABEL: &str =
+    "Full overwrite: one complete pass over the disk (NIST SP 800-88 Rev. 2 Clear technique";
 const FITS_LABEL: &str =
     "Time-budgeted overwrite: one complete pass is estimated to fit the budget (the Full \
-                          tier, without a time limit, is the NIST SP 800-88 Clear)";
+                          tier, without a time limit, is the NIST SP 800-88 Rev. 2 Clear technique)";
 const PARTIAL_LABEL: &str = "Time-budgeted partial overwrite: not a NIST SP 800-88 Clear";
 const READ_BENCH_NOTE: &str = "Estimate from a read benchmark: write throughput is usually similar on \
                                rotational disks and may be lower on solid-state disks.";
@@ -74,9 +76,28 @@ const READ_BENCH_NOTE: &str = "Estimate from a read benchmark: write throughput 
 const TEXT_NOTE: &str = "Text survives partial tiers: plain text, CSV, logs, mail and source code need no header, \
                          so fragments of them can be carved from any part of the disk this tier does not reach \
                          (measured in docs/06). Only the Full tier overwrites every sector.";
-const SSD_NOTE: &str = "Solid-state disk: a firmware sanitize command (NIST SP 800-88 Purge) is the \
+const SSD_NOTE: &str =
+    "Solid-state disk: a firmware sanitize command (a NIST SP 800-88 Purge technique) is the \
                         recommended path; an overwrite does not reach spare areas. The estimate is for \
                         information only.";
+
+/// The Full tier's label, with the limits of the pass on this kind of device: the spare areas of flash
+/// (NIST SP 800-88 Rev. 2, sections 3.1.1 and 4.5.2), and on a physical disk the areas an HPA or DCO hides.
+/// A disk that does not say what it is may be flash (USB sticks, card readers).
+fn full_label(media: MediaType, physical: bool) -> String {
+    let spare = match media {
+        MediaType::Ssd => Some("the spare areas of flash"),
+        MediaType::Unknown if physical => Some("any spare areas of flash"),
+        MediaType::Unknown | MediaType::Hdd => None,
+    };
+    let hidden = physical.then_some("areas hidden by an HPA or DCO");
+    let limits: Vec<&str> = spare.into_iter().chain(hidden).collect();
+    if limits.is_empty() {
+        format!("{FULL_LABEL})")
+    } else {
+        format!("{FULL_LABEL}; does not reach {})", limits.join(" or "))
+    }
+}
 
 /// Time budgets offered to the user.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
@@ -91,7 +112,7 @@ pub enum Tier {
     /// A budget of the user's choice, in minutes ([`Tier::MIN_CUSTOM_MINUTES`] to
     /// [`Tier::MAX_CUSTOM_MINUTES`]).
     Custom(u32),
-    /// Complete single-pass overwrite (NIST SP 800-88 Clear).
+    /// Complete single-pass overwrite (the Clear technique of NIST SP 800-88 Rev. 2).
     Full,
 }
 
@@ -486,8 +507,8 @@ pub struct Plan<P = PhasePlan> {
     pub estimated_secs: f64,
     /// True when the plan overwrites every sector of the device.
     pub complete: bool,
-    /// True for the Full tier: a complete single-pass overwrite without a time limit (NIST SP 800-88
-    /// Clear).
+    /// True for the Full tier: a complete single-pass overwrite without a time limit, the Clear technique
+    /// of NIST SP 800-88 Rev. 2. Whether the result is accepted is the owner's decision.
     pub nist_clear: bool,
     /// Standards label shown next to the tier.
     pub label: String,
@@ -636,7 +657,8 @@ pub struct PlanPreview {
     pub covered_bytes: u64,
     /// Share of the device one sequential pass could cover within the budget, 0.0 to 1.0.
     pub coverage: f64,
-    /// True when the tier is a complete single-pass overwrite (NIST SP 800-88 Clear).
+    /// True when the tier is a complete single-pass overwrite (the Clear technique of NIST SP 800-88
+    /// Rev. 2).
     pub nist_clear: bool,
     /// Standards label shown next to the tier.
     pub label: String,
@@ -705,7 +727,11 @@ pub fn preview(target: &Identity, bench: &BenchResult, tier: Tier) -> Result<Pla
     };
     let coverage = covered_bytes as f64 / size as f64;
     let nist_clear = tier == Tier::Full;
-    let label = if nist_clear { FULL_LABEL } else { PARTIAL_LABEL }.to_owned();
+    let label = if nist_clear {
+        full_label(target.media, target.disk_number.is_some())
+    } else {
+        PARTIAL_LABEL.to_owned()
+    };
     let mut notes = vec![READ_BENCH_NOTE.to_owned()];
     if !nist_clear && covered_bytes == size {
         notes.push("One complete pass fits within this budget.".to_owned());
@@ -986,13 +1012,12 @@ fn build_inner(
     let complete = planned_bytes == size;
     let nist_clear = tier == Tier::Full;
     let label = if nist_clear {
-        FULL_LABEL
+        full_label(target.media, target.disk_number.is_some())
     } else if complete {
-        FITS_LABEL
+        FITS_LABEL.to_owned()
     } else {
-        PARTIAL_LABEL
-    }
-    .to_owned();
+        PARTIAL_LABEL.to_owned()
+    };
     let mut all_notes = vec![calibration
         .as_ref()
         .map_or_else(|| READ_BENCH_NOTE.to_owned(), |c| c.note(bps))];
@@ -1915,7 +1940,7 @@ mod tests {
         assert_eq!(p.planned_bytes, TB);
         assert_eq!(p.budget_secs, None);
         assert_eq!(p.full_pass_secs, 10_000);
-        assert_eq!(p.label, FULL_LABEL);
+        assert_eq!(p.label, full_label(p.media, p.disk_number.is_some()));
         let kinds: Vec<Phase> = p.phases.iter().map(|ph| ph.phase).collect();
         assert_eq!(kinds, [Phase::PartitionTables, Phase::Metadata, Phase::FullPass]);
         let tables = phase(&p, Phase::PartitionTables);
@@ -3243,7 +3268,32 @@ mod tests {
         assert_eq!(p.covered_bytes, TB);
         assert!(close(p.coverage, 1.0));
         assert!(p.nist_clear);
-        assert!(p.label.contains("NIST SP 800-88 Clear"));
+        assert!(p.label.contains("NIST SP 800-88 Rev. 2 Clear technique"));
+    }
+
+    #[test]
+    fn the_full_label_names_what_the_pass_cannot_reach() {
+        let hdd = full_label(MediaType::Hdd, true);
+        assert!(
+            hdd.ends_with(
+                "(NIST SP 800-88 Rev. 2 Clear technique; does not reach areas hidden by an HPA or DCO)"
+            ),
+            "{hdd}"
+        );
+        let ssd = full_label(MediaType::Ssd, true);
+        assert!(
+            ssd.ends_with("does not reach the spare areas of flash or areas hidden by an HPA or DCO)"),
+            "{ssd}"
+        );
+        let stick = full_label(MediaType::Unknown, true);
+        assert!(stick.contains("any spare areas of flash"), "{stick}");
+        let image = full_label(MediaType::Unknown, false);
+        assert!(image.ends_with("Clear technique)"), "{image}");
+        for media in [MediaType::Hdd, MediaType::Ssd] {
+            let d = disk(TB, media, false);
+            let p = preview(&d, &bench(100 * MB), Tier::Full).expect("preview");
+            assert_eq!(p.label, full_label(media, true));
+        }
     }
 
     #[test]

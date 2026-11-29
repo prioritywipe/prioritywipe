@@ -1,6 +1,6 @@
 {
     "version": "@VERSION@",
-    "description": "Time-budgeted media sanitization for your own drives (NIST SP 800-88 Clear and Purge paths, honest coverage reports).",
+    "description": "Time-budgeted media sanitization for your own drives (NIST SP 800-88 Clear and Purge techniques, honest coverage reports).",
     "homepage": "@REPO@",
     "license": "GPL-3.0-or-later",
     "notes": "Physical disks need an elevated prompt. PriorityWipe refuses the running system disk and asks for the disk's serial number before writing.",

@@ -210,8 +210,9 @@ enum Command {
         /// Disk number as shown by `list`.
         disk: u32,
     },
-    /// Run the drive's own NVMe sanitize (NIST SP 800-88 Purge once its status log confirms it), after a
-    /// typed confirmation of the serial number. Windows, NVMe data disks only.
+    /// Run the drive's own NVMe sanitize (block erase, or crypto erase where the drive offers only that)
+    /// and read its status log, after a typed confirmation of the serial number. Windows, NVMe data disks
+    /// only.
     Sanitize {
         /// Disk number as shown by `list`.
         disk: u32,
@@ -546,8 +547,11 @@ fn sanitize(
     };
     println!(
         "Plan: NVMe sanitize with {method} of the whole drive, up to {timeout_min} min, then the drive's \
-         sanitize status log is read; only a log that reports success is labelled a Purge."
+         sanitize status log is read; only a log that reports success names the Purge technique."
     );
+    if method == firmware::Method::CryptoErase {
+        println!("Note: {}.", firmware::CRYPTO_CONDITIONS);
+    }
     if dry_run {
         println!("Dry run: nothing was sent to the drive.");
         return Ok(0);

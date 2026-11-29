@@ -15,7 +15,9 @@ README.md first.
   system disk (the volume is locked; records of deleted files first, then their first clusters, then the rest), or
   online through the filesystem of any mounted volume, the running system's included, with optional TRIM.
 - **Firmware sanitize**: detection of what a SATA or NVMe drive supports and a recommendation; the NVMe Sanitize
-  command on Windows (not yet tested on a real NVMe drive).
+  command on Windows, block erase where the drive offers it (not yet tested on a real NVMe drive).
+- **Labels after NIST SP 800-88 Rev. 2**: a Full overwrite is the Clear technique, with what it cannot reach named in
+  the label; a firmware erase is a Purge technique as the drive reports it, a crypto erase only under conditions.
 - **Reports** in JSON and text that state the coverage and what the run could not reach.
 - **Safety**: the system disk is refused, the run starts only after the disk's serial number is typed, the disk's
   identity is checked again before writing, and `--dry-run` writes nothing.

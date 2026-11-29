@@ -1,15 +1,22 @@
-//! Firmware-level sanitize for SSD/NVMe, the NIST SP 800-88 Purge path, where the operating system
-//! allows it: capability detection first, then the command, then verification.
+//! Firmware-level sanitize for SSD/NVMe, a Purge technique of NIST SP 800-88 Rev. 2, where the operating
+//! system allows it: capability detection first, then the command, then the drive's own status.
 //!
 //! [`detect`] reads, without writing anything, what the drive's controller says about itself: for NVMe
 //! the Identify Controller data (model, serial, firmware, the Sanitize capabilities and the Format NVM
 //! attributes) and the Sanitize Status log. [`recommend`] turns that, the bus and the media type into
 //! the honest path for the drive: an NVMe Sanitize that Windows can issue to a data disk
 //! (`IOCTL_STORAGE_REINITIALIZE_MEDIA`), or a bootable environment or vendor tool where desktop Windows
-//! cannot pass the command, or the Full overwrite (NIST SP 800-88 Clear) for rotational disks and USB
+//! cannot pass the command, or the Full overwrite (the Clear technique) for rotational disks and USB
 //! bridges. [`sanitize`] runs the NVMe Sanitize through the same checked opener as the overwrite (system
 //! disk refused, identity re-checked, disk taken offline) and reads the Sanitize Status log afterwards;
-//! only a log that reports success is labelled a Purge.
+//! only a log that reports success gets the Purge technique into its label. Whether the result is accepted
+//! for the data that was on the drive is a decision of its owner (Rev. 2, section 4.5.2), and the status
+//! relies on the vendor's implementation (section 3.1.1 and appendix B), so no label says more than that.
+//!
+//! A cryptographic erase is a Purge technique only under conditions this program cannot check
+//! ([`CRYPTO_CONDITIONS`]; Rev. 2, section 3.2), so the block erase comes first where a drive offers both.
+//! On flash, the ATA Secure Erase is a Clear, not a Purge (NIST SP 800-88 Rev. 1, Table A-8; Rev. 2 leaves
+//! the techniques per device to IEEE 2883).
 //!
 //! For SATA drives [`detect`] reads the ATA IDENTIFY DEVICE data instead (security and sanitize feature
 //! sets, the frozen state) and asks whether a host-protected area or a device configuration overlay hides
@@ -19,6 +26,11 @@
 use crate::devices::{BusType, DeviceError, Disk, MediaType};
 use crate::identity::TablePrint;
 use std::fmt;
+
+/// The conditions under which a cryptographic erase is a Purge technique (NIST SP 800-88 Rev. 2, section 3.2).
+pub const CRYPTO_CONDITIONS: &str = "a crypto erase counts as a Purge technique only if the drive always encrypted \
+                                     its data with strong keys and no sensitive data was stored on it unencrypted, \
+                                     which PriorityWipe cannot check";
 
 /// Size of the NVMe Identify Controller data structure.
 pub const IDENTIFY_BYTES: usize = 4096;
@@ -460,19 +472,19 @@ impl fmt::Display for Method {
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case", tag = "path")]
 pub enum Recommendation {
-    /// An NVMe Sanitize issued by PriorityWipe (Windows data disks): NIST SP 800-88 Purge once the
-    /// Sanitize Status log confirms it.
+    /// An NVMe Sanitize issued by PriorityWipe (Windows data disks): a Purge technique once the Sanitize
+    /// Status log reports success, for a crypto erase under [`CRYPTO_CONDITIONS`].
     NvmeSanitize {
-        /// The method to use: crypto erase where supported, block erase otherwise.
+        /// The method to use: block erase where supported, crypto erase otherwise.
         method: Method,
     },
     /// A firmware sanitize exists but this system cannot issue it: a bootable environment or the
-    /// vendor's tool is needed for a Purge; the Full overwrite is a Clear meanwhile.
+    /// vendor's tool is needed for it; the Full overwrite is the Clear technique meanwhile.
     BootableOrVendor {
         /// What to use and why.
         reason: String,
     },
-    /// The Full overwrite tier (NIST SP 800-88 Clear) is the path.
+    /// The Full overwrite tier (the Clear technique) is the path.
     Overwrite {
         /// Why no firmware command is recommended.
         reason: String,
@@ -484,9 +496,16 @@ impl Recommendation {
     #[must_use]
     pub fn text(&self) -> String {
         match self {
-            Self::NvmeSanitize { method } => format!(
-                "NVMe Sanitize ({method}) through Windows: a NIST SP 800-88 Purge once the drive's sanitize \
-                 status log confirms it (`prioritywipe sanitize <disk>`)."
+            Self::NvmeSanitize {
+                method: Method::BlockErase,
+            } => "NVMe Sanitize (block erase) through Windows: a NIST SP 800-88 Rev. 2 Purge technique once the \
+                  drive's sanitize status log reports success (`prioritywipe sanitize <disk>`)."
+                .to_owned(),
+            Self::NvmeSanitize {
+                method: Method::CryptoErase,
+            } => format!(
+                "NVMe Sanitize (crypto erase, the drive offers no block erase) through Windows (`prioritywipe \
+                 sanitize <disk>`): {CRYPTO_CONDITIONS} (NIST SP 800-88 Rev. 2, section 3.2)."
             ),
             Self::BootableOrVendor { reason } | Self::Overwrite { reason } => reason.clone(),
         }
@@ -499,40 +518,46 @@ pub fn recommend(disk: &Disk, caps: &Capabilities) -> Recommendation {
     if disk.bus == BusType::Usb {
         return Recommendation::Overwrite {
             reason: "USB bridges rarely pass firmware sanitize commands through; use the Full overwrite \
-                     tier (NIST SP 800-88 Clear), or connect the drive directly to run a firmware sanitize."
+                     tier (the NIST SP 800-88 Rev. 2 Clear technique), or connect the drive directly to run a \
+                     firmware sanitize."
                 .to_owned(),
         };
     }
     if disk.bus == BusType::Raid {
         return Recommendation::Overwrite {
             reason: "RAID volume: firmware commands reach the controller, not the member drives. The Full \
-                     overwrite tier clears the volume's logical space (NIST SP 800-88 Clear of the volume); \
-                     for a Purge, sanitize each member drive on its own (the controller's or the drive \
-                     vendor's tool, or after taking it out of the array)."
+                     overwrite tier clears the volume's logical space (the NIST SP 800-88 Rev. 2 Clear \
+                     technique, for the volume only); for a Purge technique, sanitize each member drive on its \
+                     own (the controller's or the drive vendor's tool, or after taking it out of the array)."
                 .to_owned(),
         };
     }
     if let Some(nvme) = &caps.nvme {
         if cfg!(windows) && (nvme.sanitize_crypto || nvme.sanitize_block) {
-            let method = if nvme.sanitize_crypto {
-                Method::CryptoErase
-            } else {
+            let method = if nvme.sanitize_block {
                 Method::BlockErase
+            } else {
+                Method::CryptoErase
             };
             return Recommendation::NvmeSanitize { method };
         }
         if nvme.any_sanitize() || nvme.format_crypto {
-            return Recommendation::BootableOrVendor {
-                reason: "The drive supports a firmware erase that this system cannot issue (an NVMe Format \
-                         or Sanitize method Windows does not pass to a data disk); use a bootable Linux \
-                         environment (nvme-cli) or the vendor's tool for a Purge. The Full overwrite tier is \
-                         a Clear."
-                    .to_owned(),
-            };
+            let mut reason = "The drive supports a firmware erase that this system cannot issue (an NVMe Format \
+                              or Sanitize method that is not passed to a data disk here); use a bootable Linux \
+                              environment (nvme-cli) or the vendor's tool for a Purge technique. The Full \
+                              overwrite tier is the Clear technique and does not reach spare areas."
+                .to_owned();
+            if !nvme.sanitize_block && (nvme.sanitize_crypto || nvme.format_crypto) {
+                reason.push_str(" Note that ");
+                reason.push_str(CRYPTO_CONDITIONS);
+                reason.push('.');
+            }
+            return Recommendation::BootableOrVendor { reason };
         }
         return Recommendation::Overwrite {
             reason: "The NVMe controller reports no sanitize or cryptographic format support; use the Full \
-                     overwrite tier (NIST SP 800-88 Clear), which does not reach spare areas of flash."
+                     overwrite tier (the NIST SP 800-88 Rev. 2 Clear technique), which does not reach spare \
+                     areas of flash."
                 .to_owned(),
         };
     }
@@ -540,7 +565,8 @@ pub fn recommend(disk: &Disk, caps: &Capabilities) -> Recommendation {
         (BusType::Nvme, _) => Recommendation::BootableOrVendor {
             reason: "The NVMe controller data could not be read here (often a RAID or vendor driver in \
                      between); use a bootable Linux environment (nvme-cli) or the vendor's tool for a \
-                     Purge. The Full overwrite tier is a Clear."
+                     Purge technique. The Full overwrite tier is the Clear technique and does not reach \
+                     spare areas."
                 .to_owned(),
         },
         _ if caps
@@ -559,22 +585,39 @@ pub fn recommend(disk: &Disk, caps: &Capabilities) -> Recommendation {
                 .filter(|(on, _)| *on)
                 .map(|(_, name)| *name)
                 .collect();
+                let purge = if a.sanitize_block {
+                    "Its block erase is a NIST SP 800-88 Purge technique".to_owned()
+                } else if a.sanitize_crypto {
+                    format!("Note that {CRYPTO_CONDITIONS}")
+                } else {
+                    "Ask the drive's vendor whether it is a Purge technique for this drive".to_owned()
+                };
                 format!(
                     "SATA SSD with ATA Sanitize ({}): issue it from a bootable environment (hdparm --sanitize on \
-                     a Linux boot medium; Windows passes it in WinPE only) or the vendor's tool. That is the \
-                     Purge; the Full overwrite tier is a Clear and does not reach spare areas.",
+                     a Linux boot medium; Windows passes it in WinPE only) or the vendor's tool. {purge}; the \
+                     Full overwrite tier is the Clear technique and does not reach spare areas.",
                     methods.join(", ")
                 )
             } else if a.security {
                 format!(
-                    "SATA SSD with {}Secure Erase: issue it from a bootable environment (hdparm on a Linux boot \
-                     medium) or the vendor's tool. That is the Purge; the Full overwrite tier is a Clear and does \
-                     not reach spare areas.",
-                    if a.enhanced_erase { "Enhanced " } else { "" }
+                    "SATA SSD without ATA Sanitize, with Secure Erase{}: on flash, NIST SP 800-88 Rev. 1 counts \
+                     Secure Erase as a Clear, not a Purge{}. Issue it from a bootable environment (hdparm on a \
+                     Linux boot medium) or use the vendor's tool, and ask the vendor what the drive offers as a \
+                     Purge. The Full overwrite tier is the Clear technique and does not reach spare areas.",
+                    if a.enhanced_erase {
+                        " and Enhanced Secure Erase"
+                    } else {
+                        ""
+                    },
+                    if a.enhanced_erase {
+                        ", and advises against the Enhanced mode unless the manufacturer confirms what it does"
+                    } else {
+                        ""
+                    }
                 )
             } else {
-                "SATA SSD without ATA Sanitize or Secure Erase: the Full overwrite tier is a Clear and does not \
-                 reach spare areas; the vendor's tool may offer more."
+                "SATA SSD without ATA Sanitize or Secure Erase: the Full overwrite tier is the Clear technique and \
+                 does not reach spare areas; the vendor's tool may offer more."
                     .to_owned()
             };
             if a.security_frozen && a.any_erase() {
@@ -590,20 +633,22 @@ pub fn recommend(disk: &Disk, caps: &Capabilities) -> Recommendation {
             }
         }
         (_, MediaType::Ssd) => Recommendation::BootableOrVendor {
-            reason: "SATA SSD: ATA Sanitize or Enhanced Secure Erase is only available from a bootable \
-                     environment (Windows allows it in WinPE only; hdparm on a Linux boot medium) or the \
-                     vendor's tool. That is the Purge; the Full overwrite tier is a Clear and does not reach \
+            reason: "SATA SSD: ATA Sanitize and Secure Erase are only available from a bootable environment \
+                     (Windows allows them in WinPE only; hdparm on a Linux boot medium) or the vendor's tool. \
+                     The ATA Sanitize block erase is a NIST SP 800-88 Purge technique; Secure Erase on flash is \
+                     only a Clear (Rev. 1). The Full overwrite tier is the Clear technique and does not reach \
                      spare areas."
                 .to_owned(),
         },
         (_, MediaType::Hdd) => Recommendation::Overwrite {
-            reason: "Rotational disk: one Full overwrite pass is the NIST SP 800-88 Clear and the practical \
-                     path."
+            reason: "Rotational disk: one Full overwrite pass is the NIST SP 800-88 Rev. 2 Clear technique and \
+                     the practical path."
                 .to_owned(),
         },
         _ => Recommendation::Overwrite {
             reason: "The media type is unknown and no firmware data is available; use the Full overwrite \
-                     tier (NIST SP 800-88 Clear)."
+                     tier (the NIST SP 800-88 Rev. 2 Clear technique), which does not reach any spare areas of \
+                     flash."
                 .to_owned(),
         },
     }
@@ -649,7 +694,7 @@ pub struct SanitizeOutcome {
 }
 
 impl SanitizeOutcome {
-    /// True when the log confirms a completed sanitize: the condition for the Purge label.
+    /// True when the log reports a completed sanitize: the condition for naming the Purge technique.
     #[must_use]
     pub fn verified(&self) -> bool {
         self.log.is_some_and(|l| l.succeeded())
@@ -659,10 +704,17 @@ impl SanitizeOutcome {
     #[must_use]
     pub fn label(&self) -> String {
         if self.verified() {
-            format!(
-                "Firmware sanitize ({}), verified by the drive's sanitize status log (NIST SP 800-88 Purge)",
-                self.method
-            )
+            match self.method {
+                Method::BlockErase => {
+                    "Firmware sanitize (block erase): the drive reported success (NIST SP 800-88 \
+                                       Rev. 2 Purge technique)"
+                        .to_owned()
+                }
+                Method::CryptoErase => format!(
+                    "Firmware sanitize (crypto erase): the drive reported success (NIST SP 800-88 Rev. 2: \
+                     {CRYPTO_CONDITIONS})"
+                ),
+            }
         } else {
             format!(
                 "Firmware sanitize ({}) not verified: the drive's sanitize status log does not report \
@@ -1204,6 +1256,45 @@ mod tests {
             panic!("{rec:?}")
         };
         assert!(reason.contains("ATA Sanitize (crypto scramble)"), "{reason}");
+        assert!(reason.contains(CRYPTO_CONDITIONS), "{reason}");
+        // Secure Erase on flash is a Clear, never the Purge (NIST SP 800-88 Rev. 1, Table A-8).
+        for enhanced_erase in [false, true] {
+            let secure_erase = AtaInfo {
+                sanitize: false,
+                sanitize_crypto: false,
+                sanitize_block: false,
+                sanitize_overwrite: false,
+                security: true,
+                enhanced_erase,
+                ..a.clone()
+            };
+            let text = recommend(
+                &ssd,
+                &Capabilities {
+                    ata: Some(secure_erase),
+                    ..Capabilities::default()
+                },
+            )
+            .text();
+            assert!(text.contains("as a Clear, not a Purge"), "{text}");
+            assert_eq!(text.contains("advises against the Enhanced mode"), enhanced_erase);
+        }
+        let block = recommend(
+            &ssd,
+            &Capabilities {
+                ata: Some(AtaInfo {
+                    sanitize_block: true,
+                    ..a.clone()
+                }),
+                ..Capabilities::default()
+            },
+        )
+        .text();
+        assert!(
+            block.contains("block erase is a NIST SP 800-88 Purge technique"),
+            "{block}"
+        );
+        assert!(!block.contains("crypto erase counts"), "{block}");
         assert!(reason.contains("frozen"), "{reason}");
         let plain = AtaInfo::parse(&ata_identify(1000, 1, 0, 0, 0, 0, 0)).expect("parses");
         assert!(matches!(
@@ -1278,8 +1369,13 @@ mod tests {
         assert!(matches!(usb, Recommendation::Overwrite { .. }), "{usb:?}");
         let raid = recommend(&disk(BusType::Raid, MediaType::Ssd), &caps(None));
         assert!(raid.text().starts_with("RAID volume"), "{}", raid.text());
-        let crypto = recommend(&disk(BusType::Nvme, MediaType::Ssd), &caps(nvme(0b011, 0)));
+        let crypto = recommend(&disk(BusType::Nvme, MediaType::Ssd), &caps(nvme(0b001, 0)));
         let block = recommend(&disk(BusType::Nvme, MediaType::Ssd), &caps(nvme(0b010, 0)));
+        let both = recommend(&disk(BusType::Nvme, MediaType::Ssd), &caps(nvme(0b011, 0)));
+        // Everywhere: a crypto erase is never recommended without its conditions, a block erase without them.
+        assert!(crypto.text().contains(CRYPTO_CONDITIONS), "{}", crypto.text());
+        assert!(!block.text().contains("crypto erase counts"), "{}", block.text());
+        assert_eq!(both, block, "the block erase comes first");
         if cfg!(windows) {
             assert_eq!(
                 crypto,
@@ -1293,7 +1389,7 @@ mod tests {
                     method: Method::BlockErase
                 }
             );
-            assert!(crypto.text().contains("Purge"));
+            assert!(block.text().contains("Purge technique"));
         } else {
             assert!(matches!(crypto, Recommendation::BootableOrVendor { .. }));
         }
@@ -1301,6 +1397,11 @@ mod tests {
         assert!(
             matches!(format_only, Recommendation::BootableOrVendor { .. }),
             "{format_only:?}"
+        );
+        assert!(
+            format_only.text().contains(CRYPTO_CONDITIONS),
+            "{}",
+            format_only.text()
         );
         let bare = recommend(&disk(BusType::Nvme, MediaType::Ssd), &caps(nvme(0, 0)));
         assert!(matches!(bare, Recommendation::Overwrite { .. }), "{bare:?}");
@@ -1311,6 +1412,11 @@ mod tests {
         );
         let sata_ssd = recommend(&disk(BusType::Sata, MediaType::Ssd), &caps(None));
         assert!(sata_ssd.text().contains("WinPE"), "{}", sata_ssd.text());
+        assert!(
+            sata_ssd.text().contains("Secure Erase on flash is only a Clear"),
+            "{}",
+            sata_ssd.text()
+        );
         let hdd = recommend(&disk(BusType::Sata, MediaType::Hdd), &caps(None));
         assert!(matches!(hdd, Recommendation::Overwrite { .. }) && hdd.text().contains("Clear"));
         let json = serde_json::to_string(&crypto).expect("json");
@@ -1351,11 +1457,16 @@ mod tests {
             passes: 0,
         };
         let ok = SanitizeOutcome {
-            method: Method::CryptoErase,
+            method: Method::BlockErase,
             log: Some(log(SanitizeState::Completed)),
             elapsed_secs: 3,
         };
-        assert!(ok.verified() && ok.label().contains("Purge") && !ok.label().contains("not a Purge"));
+        assert!(ok.verified() && ok.label().ends_with("(NIST SP 800-88 Rev. 2 Purge technique)"));
+        let crypto = SanitizeOutcome {
+            method: Method::CryptoErase,
+            ..ok.clone()
+        };
+        assert!(crypto.verified() && crypto.label().contains(CRYPTO_CONDITIONS));
         let failed = SanitizeOutcome {
             log: Some(log(SanitizeState::Failed)),
             ..ok.clone()

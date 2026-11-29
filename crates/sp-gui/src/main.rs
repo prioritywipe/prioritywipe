@@ -1966,7 +1966,7 @@ impl App {
                                     ));
                                     ui.label(format!("about {}", human_duration(p.estimated_secs)));
                                     ui.small(if p.nist_clear {
-                                        "NIST SP 800-88 Clear"
+                                        "NIST SP 800-88 Clear technique"
                                     } else {
                                         "not a NIST SP 800-88 Clear"
                                     });

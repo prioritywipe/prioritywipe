@@ -7,7 +7,7 @@
 **Positioning:** "Wipe a drive before you sell it, in the time you have." Pick 5 / 20 / 60 minutes or Full; the tool
 benchmarks the disk, shows exactly what each tier will destroy *on this disk*, does it, and hands you a report.
 Honest labels: Quick tiers defeat standard recovery tools (Recuva, PhotoRec, TestDisk, Disk Drill, R-Studio, DMDE) but
-are not NIST Clear; Full = NIST 800-88 Clear (HDD); firmware sanitize = NIST 800-88 Purge (SSD/NVMe).
+are not NIST Clear; Full = the NIST 800-88 Clear technique; firmware sanitize = a Purge technique (conditions in 4.2).
 
 **Why it can get popular (gaps it fills, from the review):** the only time-budgeted wiper; the only free Windows GUI
 that detects erase capabilities and does the right thing for SSDs; one signed portable binary with no installer, no
@@ -185,7 +185,7 @@ to its counts; reports carry the summary.
 | `items`, `planned_bytes`, `coverage` | the number of writes, the bytes they cover, and that share of the device |
 | `estimated_secs` | the sum of the phases' estimates, never more than the budget |
 | `complete` | the plan covers every sector of the device |
-| `nist_clear` | the tier is Full: a complete single pass without a time limit |
+| `nist_clear` | the tier is Full: a complete single pass without a time limit, the Clear technique (the field keeps its name) |
 | `label`, `notes` | the standards label and the caveats shown with the plan (section 2) |
 | `file_classes` | what phase 3 covers of each file-type class, in priority order |
 | `custom_extensions` | the user's extensions the plan was built with |
@@ -377,11 +377,12 @@ Every plan and every preview carries one standards label:
 
 | Label | When |
 |---|---|
-| "Full overwrite: one complete pass over the disk (NIST SP 800-88 Clear)" | the Full tier |
-| "Time-budgeted overwrite: one complete pass is estimated to fit the budget (the Full tier, without a time limit, is the NIST SP 800-88 Clear)" | a plan of a budgeted tier that covers every sector |
+| "Full overwrite: one complete pass over the disk (NIST SP 800-88 Rev. 2 Clear technique; does not reach ...)" | the Full tier; the limits are "the spare areas of flash" on a solid-state disk ("any spare areas of flash" when a physical disk does not say what it is) and "areas hidden by an HPA or DCO" on a physical disk; an image file that does not say it is flash has none |
+| "Time-budgeted overwrite: one complete pass is estimated to fit the budget (the Full tier, without a time limit, is the NIST SP 800-88 Rev. 2 Clear technique)" | a plan of a budgeted tier that covers every sector |
 | "Time-budgeted partial overwrite: not a NIST SP 800-88 Clear" | every other plan, and every preview of a budgeted tier |
 
-Only the Full tier claims a NIST SP 800-88 Clear (`nist_clear`). A budgeted tier that happens to cover the whole
+Only the Full tier claims the Clear technique of NIST SP 800-88 Rev. 2 (`nist_clear`). A label names the technique, not
+the outcome: accepting the result for the data that was on the disk is the owner's decision (Rev. 2, section 4.5.2). A budgeted tier that happens to cover the whole
 disk is not labelled Clear, because its run stops at the budget whether or not the pass is finished. A preview
 of such a tier keeps the partial label and adds the note "One complete pass fits within this budget."
 
@@ -397,7 +398,7 @@ The notes follow the label, in this order; each appears only when its condition 
 | what phase 3 covers, class by class, in how many writes | phase 3 has writes |
 | no files located, or no time left for file heads | phase 3 was due but has no writes |
 | how many stripes, of what largest length, across how much content; or no time left for content | phase 4 was due |
-| a firmware sanitize (Purge) is the recommended path for a solid-state disk, and an overwrite does not reach its spare areas | the device is solid-state |
+| a firmware sanitize (a Purge technique) is the recommended path for a solid-state disk, and an overwrite does not reach its spare areas | the device is solid-state |
 | host-protected and device-configuration-overlay areas are not reset in this version | the Full tier on a physical disk |
 
 ### 3. Executor
@@ -478,7 +479,7 @@ before the first write, in both front ends and in `sanitize` (module `identity`)
 | Flush | at the end of every phase; on a physical disk this also empties the disk's own cache where the disk supports the request |
 | Afterwards | dropping the device brings a disk it took offline back online and asks the operating system to read its layout again; the disk then shows as not initialized |
 
-Zeros in one pass follow the NIST SP 800-88 Clear method for rotational disks: a single overwrite pass with a fixed
+Zeros in one pass follow the Clear method of NIST SP 800-88 Rev. 2 for rotational disks: a single overwrite pass with a fixed
 value such as zeros. A sample of the written sectors is read back afterwards (section 3.7); the verification of
 docs/06 checks the result with recovery tools as well.
 
@@ -534,8 +535,8 @@ progress line on stderr; the window shows a progress view with a stop button, fe
 and the end time, and appends a one-sentence summary, such as "Overwrote 1.2 GB (0.1% of the disk) in 350 items
 over 5 min 0 s; the budget ran out." When the run stopped before the plan was complete, for any reason including
 the budget, the report's label becomes "Interrupted overwrite: the run stopped before the plan was complete (not a
-NIST SP 800-88 Clear)" in place of the plan's label. A Full run that ends early is therefore never reported as a
-Clear. Section 4 describes the report.
+NIST SP 800-88 Clear)" in place of the plan's label. A Full run that ends early is therefore never reported as the
+Clear technique. Section 4 describes the report.
 
 #### 3.7 Read-back check
 
@@ -577,12 +578,12 @@ report anywhere else, and neither sends one over the network.
 | `scan` | `scan` | true | the same |
 | `plan` | `plan`, `wipe --dry-run` | true | the plan's label (section 2.7) |
 | `sanitize` | `wipe` after the confirmation, the window's run | false | the plan's label; the interrupted label when the run stopped early (section 3.6); the not-verified label when the read-back check failed (section 3.7) |
-| `sanitize` | `sanitize` (firmware) | false | "Firmware sanitize (method), verified by the drive's sanitize status log (NIST SP 800-88 Purge)", or "... not verified: the drive's sanitize status log does not report success; not a Purge" |
+| `sanitize` | `sanitize` (firmware) | false | "Firmware sanitize (block erase): the drive reported success (NIST SP 800-88 Rev. 2 Purge technique)"; for a crypto erase the conditions follow instead (the drive always encrypted its data with strong keys and no sensitive data was stored on it unencrypted, which PriorityWipe cannot check); or "... not verified: the drive's sanitize status log does not report success; not a Purge" |
 | `free-space` | `free-space` after the confirmation, the window's free-space run | false | the free-space plan's label (section 5.3), never a Clear; the interrupted label when the run stopped early; "Free-space overwrite not verified" when the check after the run failed |
 
 The label is the report's one claim about the standards. It never says more than what was done: an overwrite run
-is a Clear only when it was the Full tier and finished, and a firmware run is a Purge only when the drive's own
-status log confirms it, and an overwrite whose read-back sample found a sector without zeros claims nothing.
+names the Clear technique only when it was the Full tier and finished, a firmware run names the Purge technique only
+when the drive's own status log reports success, and an overwrite whose read-back sample found a sector without zeros claims nothing.
 
 #### 4.3 JSON fields
 

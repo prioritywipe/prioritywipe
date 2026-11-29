@@ -250,7 +250,8 @@ the disk named by serial and size), the image read in the Debian 12 container (T
 The firmware report before the runs: ATA Sanitize not supported (no crypto scramble, block erase or overwrite),
 Security Erase and Enhanced Secure Erase supported (about 8 min) but frozen, as Windows leaves every drive at
 start-up, host protected area supported and set with nothing hidden. `sanitize --dry-run` refused (exit 1) and named
-the Enhanced Secure Erase from a bootable medium or the vendor's tool as the Purge.
+the Enhanced Secure Erase from a bootable medium or the vendor's tool as the Purge (wrong, corrected on 2026-11-29: by
+NIST SP 800-88 Rev. 1, Table A-8, Secure Erase on flash is a Clear, and its Enhanced mode needs the manufacturer's word).
 
 The Quick plan came from the drive's own benchmark: sequential reads of 93.9 MB/s at the start, 167.8 in the middle
 and 344.7 at the end (the trimmed range), pass estimate 153.7 MB/s, 5,804 random 4 KiB reads per second. The
@@ -307,8 +308,9 @@ changed only the unused space of records and index blocks, so the content column
 4. **Full is the Clear.** 250.1 GB in one write of 16 min 6 s, the read-back of 1,024 sectors and all 932 samples
    zero; no image was needed.
 5. **The firmware path on a SATA SSD under Windows is bootable only.** The 850 EVO has no ATA Sanitize, and its
-   Enhanced Secure Erase, the Purge, is frozen by the computer's firmware at start-up; PriorityWipe refused the dry
-   run with that advice, as it should. A Full overwrite does not reach the spare area of an SSD; the report says so.
+   Enhanced Secure Erase (called the Purge then; see the correction above) is frozen by the computer's firmware at
+   start-up; PriorityWipe refused the dry run with that advice, as it should. A Full overwrite does not reach the spare
+   area of an SSD; the report says so.
 6. **Times of the measurement itself.** The 250 GB image took 21 min at 197 MB/s; TestDisk's search 38 min;
    PhotoRec over the whole image 3 h 2 min; the signature count about 20 min.
 
@@ -526,10 +528,13 @@ The findings below come from the first run; the second run changes findings 3 an
 - **Contiguous, freshly written files.** Files written by `ntfscp` to an empty volume are mostly unfragmented (three of the ZIP files were not).
   Deleted files, older fragments and unallocated space with old content were not part of this test. Their headers
   are not located by the scan and are reached only by the stripes or by Full.
-- **Standard tools only.** No laboratory techniques were tried. A Clear by single overwrite is what NIST SP 800-88
-  accepts for this media class; the partial tiers make no claim against specialist recovery.
+- **Standard tools only.** No laboratory techniques were tried. A single overwrite is the Clear
+  technique of NIST SP 800-88 for this media class; the partial tiers make no claim against specialist recovery.
 - **SSDs.** On flash media, overwrites go through the controller's mapping, so remapped blocks may keep old data.
-  This test says nothing about SSDs; for them the firmware sanitize (Purge) is the recommended path.
+  This test says nothing about SSDs; for them the firmware sanitize (a Purge technique) is the recommended path.
+
+Where this document calls a Full run a Clear, it means the Clear technique of NIST SP 800-88: the program's label names
+the technique and its limits since 2026-11-29, and the runs before that day carried the shorter label.
 
 ## Re-running
 

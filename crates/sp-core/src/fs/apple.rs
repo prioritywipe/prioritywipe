@@ -592,7 +592,7 @@ fn apfs_volumes(vol: &Vol<'_>, out: &mut Scan, nx: &[u8], block: u64) -> Result<
                 out,
                 format!(
                     "APFS volume \"{name}\" is encrypted: its file-system tree is not readable here and its file \
-                     heads are not located (a crypto-erase by the drive or by macOS is the Purge path)"
+                     heads are not located (for this volume, macOS or the drive itself can erase its keys)"
                 ),
             );
             continue;

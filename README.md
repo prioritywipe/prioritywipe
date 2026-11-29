@@ -8,10 +8,9 @@ it overwrites the partition tables, filesystem metadata and file headers first, 
 allows, and ends with an honest coverage report. A second mode overwrites only the free space of a volume and keeps
 its files. "SupperPupper" is the name of the engine.
 
-**Status:** preview (0.9). Windows and Linux, each with a window and a command line; macOS builds work on image files
-only. Try it on drives that hold nothing you need. Builds are on the
-[Releases](https://github.com/prioritywipe/prioritywipe/releases) page; [CHANGELOG.md](CHANGELOG.md) lists what each
-version brings.
+**Status:** preview (0.9), not released yet. Windows and Linux, each with a window and a command line; macOS builds
+work on image files only. Try it on drives that hold nothing you need. [CHANGELOG.md](CHANGELOG.md) lists what each
+version brings; builds will be on the [Releases](https://github.com/prioritywipe/prioritywipe/releases) page.
 
 ## Safety
 
@@ -19,8 +18,10 @@ version brings.
 - Before anything is written, the disk's model, serial number, size, bus and mounted volumes are shown, and the run
   starts only after you type the disk's serial number (or the image file's name).
 - `--dry-run` prints the plan without writing anything. No network access, no telemetry.
-- Honest labels: the timed tiers are not a NIST Clear and say so; a Full overwrite is a NIST SP 800-88 Clear; the
-  drive's own firmware sanitize is a Purge.
+- Honest labels: the timed tiers are not a NIST Clear and say so; a Full overwrite is the Clear technique of NIST SP
+  800-88 Rev. 2, and its label names what it cannot reach; the drive's own block erase is a Purge technique, and a
+  crypto erase is one only under conditions PriorityWipe cannot check. Whether a result is good enough for the data
+  that was on the drive is your decision.
 
 ## Disclaimer
 
@@ -197,7 +198,8 @@ DEVICE CONFIGURATION IDENTIFY then say how many sectors are hidden past the repo
 overwrite nor the operating system reaches (this version reports them and does not reset them). All three are
 commands that only read. The recommendation is an NVMe sanitize that Windows can send to a data disk, a bootable
 environment or vendor tool where desktop Windows cannot pass the command (SATA SSDs: ATA Sanitize and Secure Erase
-are WinPE-only; the recommendation names the methods the drive offers and how to clear a frozen state), or the Full
+are WinPE-only, and Secure Erase on flash is a Clear, not a Purge, by NIST SP 800-88 Rev. 1; the recommendation names
+the methods the drive offers and how to clear a frozen state), or the Full
 overwrite for rotational disks, USB bridges and RAID volumes (whose members a firmware command does not reach). The
 window shows the same under "Firmware (read-only)" for a physical disk:
 
@@ -208,8 +210,9 @@ cargo run -p sp-cli -- firmware 3
 Run the drive's own NVMe sanitize (Windows, NVMe data disks whose controller reports crypto or block erase). The
 command shows the capabilities and the plan, asks for the serial number, opens the disk through the same checked
 path as `wipe` (system disk refused, identity re-checked, disk offline), sends `IOCTL_STORAGE_REINITIALIZE_MEDIA`
-with crypto erase where supported, block erase otherwise, and then reads the Sanitize Status log: only a log that
-reports success gives the label "NIST SP 800-88 Purge"; otherwise the report says "not a Purge" and the exit code is
+with block erase where supported, crypto erase otherwise, and then reads the Sanitize Status log: only a log that
+reports success gives the label "the drive reported success (NIST SP 800-88 Rev. 2 Purge technique)", for a crypto
+erase with the conditions under which it counts as one; otherwise the report says "not a Purge" and the exit code is
 1. `--dry-run` stops after the plan:
 
 ```bash
@@ -331,9 +334,10 @@ faster).
    50,000 stripes) and starts on a 1 MiB boundary where the content allows it.
 
 The plan records the coverage, the estimate per phase and in total (never more than the budget), whether every
-sector is covered, and the standards label: only the Full tier, which has no time limit, is labelled a NIST SP 800-88
-Clear; a time tier whose complete pass is estimated to fit says so and keeps its time limit. The report stores the
-plan without its items (`PlanSummary`); `plan --json` prints the whole work list.
+sector is covered, and the standards label: only the Full tier, which has no time limit, is labelled the Clear
+technique of NIST SP 800-88 Rev. 2, with what the pass cannot reach on the device (the spare areas of flash, areas
+hidden by an HPA or DCO); a time tier whose complete pass is estimated to fit says so and keeps its time limit. The
+report stores the plan without its items (`PlanSummary`); `plan --json` prints the whole work list.
 
 ### How a plan is executed
 

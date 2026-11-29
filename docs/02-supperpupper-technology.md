@@ -31,7 +31,7 @@ full pass). The ingredients exist separately; the orchestration/policy layer is 
 - Phase 3: first N KB of every file (N ≥ one cluster, scale up with budget, per-type: full-extent overwrite for
   ZIP-container formats like DOCX/XLSX, databases, plaintext — fixed-N does not defeat those).
 - Phase 4: striped overwrite of remaining content regions (prefer regions known to hold file data).
-- Phase 5: full single pass if budget remains (= NIST 800-88 Clear on HDD; one pass is enough per NIST and
+- Phase 5: full single pass if budget remains (= the NIST 800-88 Clear technique on HDD; one pass is enough per NIST and
   Wright/Kleiman/Sundhar 2008). Reset HPA/DCO first (like Jetico BCWipe).
 
 **Why LBA sorting is the crux:** HDD random writes ≈ 75–100 IOPS. 500k files × 64 KB heads unsorted ≈ 83 min; sorted and
@@ -41,19 +41,27 @@ coalesced ≈ 3.5 min at 150 MB/s (~24× difference).
 8 TB ≈ 15 h. So on big disks the 5-min tier = P1+P2+P3 (everything that collapses "named file tree + easy carving"
 into "hard fragment carving"); the 60-min tier on a 1 TB disk is nearly a full pass.
 
-**SSD/NVMe decision tree (overwriting flash is slow AND not guaranteed):** self-encrypting/Apple → crypto-erase (Purge);
-NVMe → Sanitize (crypto/block) else Format NVM SES=2/1; SATA SSD → ATA SANITIZE else Enhanced Secure Erase (handle
-"frozen" state: suspend/resume or hot-replug); eMMC → mmc sanitize; fallback → single-pass overwrite = Clear only, say so.
+**SSD/NVMe decision tree (overwriting flash is slow AND not guaranteed; corrected 2026-11-29 from the NIST text):** NVMe →
+Sanitize, block erase before crypto erase, else Format NVM; SATA SSD → ATA SANITIZE (block erase) else Secure Erase, which
+on flash is only a Clear (Rev. 1, Table A-8, which advises against the Enhanced mode without the manufacturer's word);
+self-encrypting/Apple → crypto erase, a Purge technique only if the data was always encrypted with strong keys (Rev. 2,
+section 3.2); handle the "frozen" state: suspend/resume or hot-replug; eMMC → mmc sanitize; fallback → single-pass overwrite
+= Clear technique only, say so.
 
 **What the quick tier does NOT defeat (must be honest in UI/docs):** ZIP-container formats (DOCX/XLSX/PPTX have a
 `PK` header before every member), plaintext/CSV/logs, periodic-sync media (MP3/MPEG-TS), SQLite/DB internals, and all
 content past N until Phases 4/5 reach it. Validate the quick tier against Recuva, PhotoRec, TestDisk, Disk Drill,
 EaseUS, R-Studio, DMDE.
 
-**Labels to use:** "Quick (5 min)" = defeats standard recovery tools, *not* a NIST Clear; "Full" = NIST 800-88 Clear
-(HDD); "SSD sanitize" (verified via sanitize log) = NIST 800-88 Purge. Never say "unrecoverable" for partial tiers;
-never advertise DoD 5220.22-M passes as a feature (obsolete). NIST SP 800-88 Rev.2 reportedly published 2025-09-26
-(points to IEEE 2883-2022 for procedures) — verify on csrc.nist.gov before printing.
+**Labels to use:** "Quick (5 min)" = defeats standard recovery tools, *not* a NIST Clear; "Full" = the NIST 800-88
+Clear technique, with its limits; firmware block erase (status log reports success) = a Purge technique. Never say
+"unrecoverable" for partial tiers; never advertise DoD 5220.22-M passes as a feature (obsolete).
+
+**NIST SP 800-88 Rev. 2** (final 2025-09-26, read 2026-11-29 with its FAQ of 2026-07-16; IEEE 2883 not read): Clear
+covers all user-addressable locations, one pass suffices (3.1.1, FAQ Q6). It removed the tables per device and points to
+IEEE 2883 (appendix D). Verification checks that the technique completed, sampling is not required (4.5.1); validation,
+the decision that the result is good enough for the data, is the organization's (4.5.2). So a label names the technique
+used and never claims the outcome.
 
 **OS gotchas:**
 - Windows: open `\\.\PhysicalDriveN` as admin with `FILE_FLAG_NO_BUFFERING|FILE_FLAG_WRITE_THROUGH`, sector-aligned

@@ -3,7 +3,7 @@
 pkgname=prioritywipe-bin
 pkgver=@VERSION@
 pkgrel=1
-pkgdesc="Time-budgeted media sanitization for your own drives (NIST SP 800-88 Clear and Purge paths)"
+pkgdesc="Time-budgeted media sanitization for your own drives (NIST SP 800-88 Clear and Purge techniques)"
 arch=('x86_64')
 url="@REPO@"
 license=('GPL-3.0-or-later')
